@@ -1,45 +1,50 @@
-# Frontend: 3D digital-twin dashboard
+# Frontend: Engine Bay Guardian 3D twin
 
-`index.html` is a single, self-contained page: a 3D model of the car and engine bay plus a panel
-for the six monitors (water, wiring, animals, gas, fire, battery). It has two modes:
+A photoreal Koenigsegg Jesko in a real workshop. Click the bonnet or engine cover: the cover opens,
+then the camera moves into the engine bay and the six Engine Bay Guardian monitors appear.
+Works on its own (built-in simulator) or with live data from the backend over WebSocket.
 
-| Mode | Where the data comes from |
-|---|---|
-| **Demo** (default) | A built-in JavaScript copy of the firmware's decision logic, driven by the sliders and scenario buttons. Works with no backend. |
-| **Live backend** (tick the box) | The real car (Wokwi or `fake_device.py`), through the backend's WebSocket |
-
-The frontend never imports backend code, and the backend never serves these files. They talk
-only over HTTP and WebSocket. The backend allows CORS from `http://localhost:<any port>`.
-
-## Open it
-Serve the folder from `localhost` (so the browser allows the REST call as well as the WebSocket):
+## Run it (Windows PowerShell, from this `frontend` folder)
 ```powershell
-cd frontend
-python -m http.server 5500
+npm install          # first time only
+npm run dev          # opens on http://localhost:5173
 ```
-Then open http://localhost:5500. Opening `index.html` directly from disk also works for the
-WebSocket, but the first REST snapshot is blocked (the browser sends origin `null`).
+Live data: start the backend (`uvicorn app.main:app --reload` in `backend/`), then in the page open
+**Simulate sensors → Live backend**. The URL must end in your device ID (`ws://localhost:8000/ws/<device_id>`).
 
-## Live mode
-1. Start the backend (`backend/README.md`) and the car (Wokwi, or `python tools\fake_device.py`).
-2. In the dashboard, check that the URL box is `ws://localhost:8000/ws/<device_id>`.
-   The default is the firmware's ID, `ebg-76ce574a`. For the fake device, use the ID it prints.
-3. Tick **Live backend**. The page:
-   - calls `GET /api/devices/{id}/status` once, to show the latest status straight away
-   - then listens on `WS /ws/{id}`, which pushes every status (1/s), every event, and online/offline
-4. START / SERVICE / override buttons are disabled in Live mode. Press them in Wokwi instead.
+Production build: `npm run build` → static files in `dist/`.
+Debug timeline: open `http://localhost:5173/#debug`, then `window.__ebg.log` in the browser console
+shows when each animation step started and finished.
 
-Every WebSocket message is the firmware's own JSON (`type` = `status`, `event` or `online`), plus
-`device_id`, `boot_id`, `seq` and the backend's `received_at`. The dashboard reads the same
-fields as the firmware prints: `water_depth_cm`, `gas_ppm`, `latched.*`, `modules.*`, …
-
-## Backend endpoints (for later features, e.g. the evidence-report PDF)
-| Use | Call |
+## Tech stack
+| Piece | What it does |
 |---|---|
-| Device picker, online dot | `GET /api/devices` |
-| Current state on load | `GET /api/devices/{id}/status` |
-| Live updates | `WS ws://localhost:8000/ws/{id}` |
-| Event timeline | `GET /api/devices/{id}/events?since=&type=&limit=` |
-| History charts | `GET /api/devices/{id}/history?from=&to=` |
-| "Log verified" badge | `GET /api/devices/{id}/verify` |
-| Evidence report → PDF | `GET /api/devices/{id}/report?from=&to=` |
+| React + Vite | UI and dev server/build |
+| three.js + React Three Fiber | WebGL 3D rendering, written as React components |
+| @react-three/drei | GLB loading, HDRI environment with projected ground, orbit controls, contact shadows |
+| @react-three/postprocessing | Ambient occlusion (N8AO), bloom, ACES tone mapping, anti-aliasing |
+
+## Files
+| File | What it does |
+|---|---|
+| `src/three/prepareModel.js` | Replaces the model's flat materials with PBR ones, hinges both covers, splits the engine into identifiable parts |
+| `src/three/director.js` | Camera shots + the step-by-step animation sequencer (cover opens → pause → camera moves) |
+| `src/three/Scene.jsx` | Workshop HDRI, turntable, car, click handling, open/close sequences |
+| `src/three/Sensors.jsx` | Our sensors on the car (LED shows SAFE/WARN/BLOCK) and the harness sense wires |
+| `src/three/Effects.jsx` | Flood water, gas and smoke clouds, engine heat glow, part highlighting |
+| `src/sim/engine.js` | JS copy of the firmware's decision logic (same thresholds) |
+| `src/sim/monitors.js` | The six monitors and the four engine parts shown in the panel |
+| `src/App.jsx` | Panels, simulator drawer, live WebSocket, customisation |
+
+## Model inspection (what the downloaded GLB really contains)
+- 197k vertices, 71 meshes, 33 materials, **no textures and no animations**: all materials were re-made in code.
+- Front bonnet (`Boneet_31`) and rear engine clamshell (`Boneet 2_33`) are separate objects, with pivots at the
+  origin, so hinges are created in code. The engine is mid/rear-mounted under the clamshell.
+- The engine (`Engine_12`) is **one merged mesh of ~2,800 pieces with no names**. It is split at load time by
+  position and shape into: engine assembly, cooling, air intake ducting, exhaust outlets. Only parts that could be
+  clearly identified are labelled; chassis, suspension and firewall stay unlabelled.
+- The sensors, harness sense wires and battery monitor module are **our** hardware, added to the scene.
+
+## Credits
+- Car: "Koenigsegg Jesko Absolut" by **Endercraft17**, [Sketchfab](https://sketchfab.com/3d-models/koenigsegg-jesko-absolut-model-bba699ac8a1545fbacbc91c8dcbf5762), CC BY 4.0. Changes: materials replaced, compressed with meshopt.
+- HDRI: "Auto Service" by [Poly Haven](https://polyhaven.com/a/auto_service), CC0.
