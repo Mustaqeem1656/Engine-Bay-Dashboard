@@ -9,7 +9,8 @@ explain every part in a viva, so keep code simple and explained.
   `libraries.txt`, `README.md` with the JSON format and every event type).
 - `backend/` – Python FastAPI server: MQTT ingest, SQLite evidence log (HMAC hash chain),
   terminal alerts, REST + WebSocket. Own `requirements.txt`, `.env.example`, `README.md`, tests.
-- `frontend/` – Phase 4 3D dashboard. Only a README for now.
+- `frontend/` – `index.html`: 3D digital-twin dashboard (demo mode with a JS copy of the firmware logic,
+  plus Live mode over the backend WebSocket `/ws/{device_id}`).
 
 Data flow: ESP32 → MQTT (`broker.hivemq.com:1883`, topics `ebg/<device_id>/{status,event,online}`)
 → backend → SQLite / terminal alerts / WebSocket → frontend.
@@ -25,10 +26,13 @@ frontend files or import from `frontend/`.
 4. **The network is non-blocking and never affects safety:** no `while` loops waiting for Wi-Fi/MQTT,
    reconnect at most every 5 s, and the SAFE/WARN/BLOCK decision runs the same with no network.
 5. Existing Serial output stays unchanged. MQTT messages = the Serial JSON + `device_id`, `boot_id`, `seq`.
+6. Network code lives in the NETWORK sections of `sketch.ino` and runs in its own FreeRTOS task on core 0;
+   the safety loop (core 1) only copies JSON into buffers under `netLock`.
 
 ## Backend rules
 - Alerts go to the terminal only (`ConsoleNotifier` + `alerts.log`), behind the `AlertNotifier` interface.
   No Telegram or other channels.
 - Ingest must never crash on bad input. Duplicates are keyed on `(device_id, boot_id, seq)`.
 - Tests: `cd backend; .\venv\Scripts\python -m pytest`. They must not need the internet.
+- Backend field names follow the firmware JSON exactly (`app/sensors.py`, `tools/fake_device.py`).
 - Don't add features that weren't asked for.

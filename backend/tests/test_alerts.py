@@ -44,11 +44,37 @@ def test_block_triggers_alert_with_sensor_values(engine, capsys, log_file):
     assert log_file.read_text(encoding="utf-8").strip() == out[0]
 
 
-def test_state_change_event_and_following_status_alert_once(engine, capsys):
-    engine.on_status(DEV, status_msg(1))
-    engine.on_event(DEV, event_msg(2, event="STATE_CHANGE", state="BLOCK", detail="Flood"))
-    engine.on_status(DEV, status_msg(3, state="BLOCK", reason="Flood"))
-    assert len(alerts(capsys)) == 1
+def test_state_change_event_waits_for_fresh_status(engine, capsys):
+    # Firmware order: STATE_CHANGE event first, status with the new values up to 1 s later
+    engine.on_status(DEV, status_msg(1, state="WARN", reason="Gas traces detected", gas_ppm=4800))
+    engine.on_event(DEV, event_msg(2, event="STATE_CHANGE", state="BLOCK",
+                                   detail="WARN -> BLOCK: Fuel gas leak detected"))
+    assert alerts(capsys) == []                       # waiting for the next status
+    engine.on_status(DEV, status_msg(3, state="BLOCK", reason="Fuel gas leak detected", gas_ppm=6002))
+    out = alerts(capsys)
+    assert len(out) == 1                              # event + status = one alert
+    assert "BLOCK – Fuel gas leak detected" in out[0] and "gas 6,002 ppm" in out[0]
+
+
+def test_pending_alert_sent_after_2s_without_status(engine, clock, capsys):
+    engine.on_event(DEV, event_msg(1, event="FIRE_ALERT", detail="Short circuit: fire risk"))
+    clock.t += 1
+    engine.tick()
+    assert alerts(capsys) == []
+    clock.t += 1.5
+    engine.tick()
+    out = alerts(capsys)
+    assert len(out) == 1 and "FIRE RISK – Short circuit: fire risk" in out[0]
+
+
+def test_buffered_burst_keeps_every_alert(engine, capsys):
+    # After a reconnect the firmware flushes its offline buffer: several events in a row
+    engine.on_event(DEV, event_msg(1, event="STATE_CHANGE", state="BLOCK", detail="SAFE -> BLOCK: Water at air intake"))
+    engine.on_event(DEV, event_msg(2, event="CRANK_DENIED", detail="Water at air intake"))
+    engine.on_event(DEV, event_msg(3, event="STATE_CHANGE", state="SAFE", detail="BLOCK -> SAFE: All clear"))
+    engine.on_status(DEV, status_msg(4))
+    out = alerts(capsys)
+    assert ["BLOCK" in out[0], "CRANK DENIED" in out[1], "SAFE again" in out[2]] == [True, True, True]
 
 
 def test_repeat_block_within_60s_is_suppressed(engine, clock, capsys):
@@ -98,23 +124,27 @@ def test_safe_without_block_sends_nothing(engine, capsys):
 @pytest.mark.parametrize("name", ["FIRE_ALERT", "DIAGNOSIS", "CRANK_DENIED", "OVERRIDE_START"])
 def test_event_triggers(engine, capsys, name):
     engine.on_event(DEV, event_msg(1, event=name, detail="something"))
-    out = alerts(capsys)
-    assert len(out) == 1 and "something" in out[0]
+    engine.on_status(DEV, status_msg(2, state="BLOCK", reason="x"))
+    out = [line for line in alerts(capsys) if "something" in line]
+    assert len(out) == 1
 
 
 def test_other_events_are_quiet(engine, capsys):
-    engine.on_event(DEV, event_msg(1, event="CRANK_ALLOWED", state="SAFE"))
+    for i, name in enumerate(["BOOT", "SELF_TEST", "MOTION", "REASON_CHANGE", "CRANK_ALLOWED", "CRANK_END",
+                              "START_NEEDS_CONFIRM", "SERVICE_RESET", "SERVICE_RESET_REFUSED", "GAS_CLEARED"]):
+        engine.on_event(DEV, event_msg(i, event=name, state="SAFE"))
+    engine.on_status(DEV, status_msg(99))
     assert alerts(capsys) == []
 
 
 def test_offline_after_15s_without_status(engine, clock, capsys):
     engine.on_status(DEV, status_msg(1))
     clock.t += 14
-    engine.check_offline()
+    engine.tick()
     assert alerts(capsys) == []
     clock.t += 2
-    engine.check_offline()
-    engine.check_offline()           # only once
+    engine.tick()
+    engine.tick()           # only once
     out = alerts(capsys)
     assert len(out) == 1 and "OFFLINE" in out[0]
 

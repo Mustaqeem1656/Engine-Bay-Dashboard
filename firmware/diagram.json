@@ -1,0 +1,550 @@
+{
+  "version": 1,
+  "author": "Engine Bay Guardian - Phase 2",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "board-ssd1306",
+      "id": "oled",
+      "top": -140,
+      "left": 110,
+      "attrs": {
+        "i2cAddress": "0x3c"
+      }
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "us",
+      "top": -160,
+      "left": -260,
+      "attrs": {
+        "distance": "400"
+      }
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "sw_float",
+      "top": 20,
+      "left": -220,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "sw_crit",
+      "top": 90,
+      "left": -220,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "sw_aux",
+      "top": 160,
+      "left": -220,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pir-motion-sensor",
+      "id": "pir",
+      "top": 230,
+      "left": -260,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot",
+      "top": 330,
+      "left": -230,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_start",
+      "top": 40,
+      "left": 270,
+      "attrs": {
+        "color": "green",
+        "label": "START"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_service",
+      "top": 110,
+      "left": 270,
+      "attrs": {
+        "color": "blue",
+        "label": "SERVICE"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relay",
+      "top": 190,
+      "left": 260,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_starter",
+      "top": 280,
+      "left": 290,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_starter",
+      "top": 260,
+      "left": 390,
+      "attrs": {
+        "color": "blue",
+        "label": "STARTER"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_g",
+      "top": -60,
+      "left": 290,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_y",
+      "top": -30,
+      "left": 290,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_r",
+      "top": 0,
+      "left": 290,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_g",
+      "top": -90,
+      "left": 400,
+      "attrs": {
+        "color": "green",
+        "label": "SAFE"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_y",
+      "top": -90,
+      "left": 440,
+      "attrs": {
+        "color": "yellow",
+        "label": "WARN"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_r",
+      "top": -90,
+      "left": 480,
+      "attrs": {
+        "color": "red",
+        "label": "BLOCK"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz",
+      "top": 330,
+      "left": 110,
+      "attrs": {
+        "volume": "0.2"
+      }
+    },
+    {
+      "type": "wokwi-slide-potentiometer",
+      "id": "pot_temp",
+      "top": 440,
+      "left": -300,
+      "attrs": {
+        "travelLength": "30"
+      }
+    },
+    {
+      "type": "wokwi-slide-potentiometer",
+      "id": "pot_smoke",
+      "top": 520,
+      "left": -300,
+      "attrs": {
+        "travelLength": "30"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_batt",
+      "top": 440,
+      "left": -60,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_current",
+      "top": 440,
+      "left": 60,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "oled:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "oled:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "oled:SCL",
+      "esp:22",
+      "green",
+      []
+    ],
+    [
+      "oled:SDA",
+      "esp:21",
+      "blue",
+      []
+    ],
+    [
+      "us:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "us:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "us:TRIG",
+      "esp:5",
+      "orange",
+      []
+    ],
+    [
+      "us:ECHO",
+      "esp:18",
+      "yellow",
+      []
+    ],
+    [
+      "sw_float:2",
+      "esp:19",
+      "cyan",
+      []
+    ],
+    [
+      "sw_float:3",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "sw_crit:2",
+      "esp:25",
+      "violet",
+      []
+    ],
+    [
+      "sw_crit:1",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "sw_aux:2",
+      "esp:26",
+      "purple",
+      []
+    ],
+    [
+      "sw_aux:1",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pir:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "pir:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pir:OUT",
+      "esp:27",
+      "magenta",
+      []
+    ],
+    [
+      "pot:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "pot:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pot:SIG",
+      "esp:34",
+      "orange",
+      []
+    ],
+    [
+      "btn_start:1.l",
+      "esp:4",
+      "green",
+      []
+    ],
+    [
+      "btn_start:2.l",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "btn_service:1.l",
+      "esp:16",
+      "blue",
+      []
+    ],
+    [
+      "btn_service:2.l",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "relay:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "relay:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "relay:IN",
+      "esp:23",
+      "purple",
+      []
+    ],
+    [
+      "relay:COM",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "relay:NO",
+      "r_starter:1",
+      "orange",
+      []
+    ],
+    [
+      "r_starter:2",
+      "led_starter:A",
+      "orange",
+      []
+    ],
+    [
+      "led_starter:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:13",
+      "r_g:1",
+      "green",
+      []
+    ],
+    [
+      "r_g:2",
+      "led_g:A",
+      "green",
+      []
+    ],
+    [
+      "led_g:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:14",
+      "r_y:1",
+      "yellow",
+      []
+    ],
+    [
+      "r_y:2",
+      "led_y:A",
+      "yellow",
+      []
+    ],
+    [
+      "led_y:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:33",
+      "r_r:1",
+      "red",
+      []
+    ],
+    [
+      "r_r:2",
+      "led_r:A",
+      "red",
+      []
+    ],
+    [
+      "led_r:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "bz:2",
+      "esp:17",
+      "red",
+      []
+    ],
+    [
+      "bz:1",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "pot_temp:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "pot_temp:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pot_temp:SIG",
+      "esp:35",
+      "orange",
+      []
+    ],
+    [
+      "pot_smoke:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "pot_smoke:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pot_smoke:SIG",
+      "esp:VP",
+      "gray",
+      []
+    ],
+    [
+      "pot_batt:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "pot_batt:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pot_batt:SIG",
+      "esp:VN",
+      "limegreen",
+      []
+    ],
+    [
+      "pot_current:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "pot_current:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pot_current:SIG",
+      "esp:32",
+      "gold",
+      []
+    ]
+  ],
+  "dependencies": {}
+}

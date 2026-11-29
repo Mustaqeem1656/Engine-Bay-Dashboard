@@ -84,8 +84,9 @@ Times are ISO 8601, e.g. `2026-11-29T10:00:00Z`.
 
 ## Update the Wokwi project
 1. Open your project on wokwi.com.
-2. Replace the contents of `sketch.ino` with `firmware/sketch.ino` from this repo.
-3. In the **Library Manager** tab, add **PubSubClient** (or make sure `libraries.txt` contains `PubSubClient`).
-4. Start the simulation. The Serial monitor shows the same output as before, and the backend
-   terminal shows messages arriving under `ebg/<DEVICE_ID>/...`. Find the device ID in the
-   constants at the top of the sketch.
+2. Replace the contents of the `.ino` tab with `firmware/sketch.ino` from this repo. `diagram.json` is unchanged.
+3. In the **Library Manager**, add **PubSubClient** (`firmware/libraries.txt` lists every library).
+4. Start the simulation. The Serial monitor shows exactly the same output as before. Within a few
+   seconds, the backend terminal starts receiving `ebg/ebg-76ce574a/...` messages and
+   `GET /api/devices` lists `ebg-76ce574a`.
+5. Open the dashboard (`frontend/README.md`) and tick **Live backend**.

@@ -1,3 +1,4 @@
+"""Test helpers. Messages have exactly the firmware's JSON shape (firmware/README.md)."""
 import json
 
 import pytest
@@ -9,17 +10,25 @@ DEV = "ebg-test0001"
 SECRET = "test-secret"
 
 
-def status_msg(seq, state="SAFE", reason="All checks passed", device=DEV, boot_id=42, **sensors):
-    s = {"water_mm": 0, "gas_ppm": 150, "temp_c": 30.0, "battery_v": 12.6, "current_a": 0.02, "rodent": False}
-    s.update(sensors)
-    return {"type": "status", "device_id": device, "boot_id": boot_id, "seq": seq, "t_ms": seq * 1000,
-            "state": state, "reason": reason, "sensors": s,
-            "modules": {"water": "SAFE", "gas": "SAFE"}}
+def status_msg(seq, state="SAFE", reason="All clear", device=DEV, boot_id=42, **fields):
+    s = {"type": "status", "t_ms": seq * 1000, "state": state,
+         "water_depth_cm": 0.0, "water_rise_cm_min": 0.0, "intake_wet": False, "water_sensor_fault": False,
+         "gas_ppm": 120, "motion_events_window": 0, "harness_critical": "OK", "harness_aux": "OK",
+         "temp_c": 24.0, "temp_rise_c_min": 0.0, "smoke_pct": 0, "current_ma": 30,
+         "drain_active": False, "short_active": False, "battery_v": 12.7, "battery_soc_pct": 100,
+         "battery_rate_v_min": 0.0, "minutes_to_flat": -1,
+         "latched": {"water": False, "harness": False, "gas": False, "fire": False},
+         "modules": {"water": "SAFE", "rodent": "SAFE", "gas": "SAFE", "fire": "SAFE",
+                     "battery": "SAFE", "crosscheck": "SAFE"},
+         "diagnosis": "", "reason": reason,
+         "device_id": device, "boot_id": boot_id, "seq": seq}
+    s.update(fields)
+    return s
 
 
-def event_msg(seq, event="CRANK_DENIED", state="BLOCK", detail="Start blocked", device=DEV, boot_id=42):
-    return {"type": "event", "device_id": device, "boot_id": boot_id, "seq": seq, "t_ms": seq * 1000,
-            "event": event, "state": state, "detail": detail}
+def event_msg(seq, event="CRANK_DENIED", state="BLOCK", detail="Fuel gas leak detected", device=DEV, boot_id=42):
+    return {"type": "event", "t_ms": seq * 1000, "event": event, "state": state, "detail": detail,
+            "device_id": device, "boot_id": boot_id, "seq": seq}
 
 
 def send(ingestor, msg, kind=None, device=DEV):

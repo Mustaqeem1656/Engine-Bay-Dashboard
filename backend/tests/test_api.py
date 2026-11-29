@@ -29,7 +29,7 @@ def ingest(client, msg, **kw):
 
 def test_event_appears_in_events(client):
     ingest(client, event_msg(1, event="CRANK_DENIED"))
-    ingest(client, event_msg(2, event="DIAGNOSIS", state="WARN", detail="Rodent + current"))
+    ingest(client, event_msg(2, event="DIAGNOSIS", state="WARN", detail="Rodent + current: chewed wire?"))
     r = client.get(f"/api/devices/{DEV}/events")
     assert r.status_code == 200
     assert [e["event"] for e in r.json()] == ["CRANK_DENIED", "DIAGNOSIS"]
@@ -41,7 +41,7 @@ def test_latest_status_appears(client):
     ingest(client, status_msg(1))
     ingest(client, status_msg(2, state="BLOCK", reason="Fuel gas leak detected", gas_ppm=6002))
     body = client.get(f"/api/devices/{DEV}/status").json()
-    assert body["seq"] == 2 and body["state"] == "BLOCK" and body["sensors"]["gas_ppm"] == 6002
+    assert body["seq"] == 2 and body["state"] == "BLOCK" and body["gas_ppm"] == 6002 and body["modules"]["gas"] == "SAFE"
     assert "received_at" in body
 
 
@@ -83,21 +83,35 @@ def test_history_endpoint(client):
     ingest(client, status_msg(2, state="WARN", reason="Water rising"))
     rows = client.get(f"/api/devices/{DEV}/history").json()
     assert [r["state"] for r in rows] == ["SAFE", "WARN"]
-    assert rows[0]["data"]["sensors"]["water_mm"] == 0
+    assert rows[0]["data"]["water_depth_cm"] == 0.0
 
 
 def test_report(client):
-    ingest(client, status_msg(1, water_mm=40))
-    ingest(client, status_msg(2, state="BLOCK", reason="Flood", water_mm=320))
-    ingest(client, event_msg(3, event="CRANK_DENIED"))
-    ingest(client, event_msg(4, event="OVERRIDE_DENIED", detail="Override refused"))
-    ingest(client, status_msg(5, water_mm=0))
+    ingest(client, status_msg(1, water_depth_cm=12.0))
+    ingest(client, event_msg(2, event="STATE_CHANGE", state="BLOCK", detail="WARN -> BLOCK: Water near intake level"))
+    ingest(client, status_msg(3, state="BLOCK", reason="Water near intake level", water_depth_cm=35.5))
+    ingest(client, event_msg(4, event="CRANK_DENIED", detail="Water near intake level"))
+    ingest(client, event_msg(5, event="OVERRIDE_START", detail="Driver overrode: Water near intake level"))
+    ingest(client, event_msg(6, event="CRANK_ALLOWED", detail="OVERRIDE"))          # state BLOCK
+    ingest(client, event_msg(7, event="CRANK_DENIED", detail="Override refused: fire/gas risk"))
+    ingest(client, event_msg(8, event="CRANK_ALLOWED", state="SAFE", detail="NORMAL"))  # not during BLOCK
+    ingest(client, status_msg(9, water_depth_cm=0.0))
     rep = client.get(f"/api/devices/{DEV}/report").json()
-    assert rep["summary"]["max_water_depth"] == {"value": 320, "unit": "mm"}
-    assert rep["summary"]["crank_attempted_during_block"] is True
-    assert rep["summary"]["override_count"] == 1
+    s = rep["summary"]
+    assert s["max_water_depth"] == {"value": 35.5, "unit": "cm"}
+    assert s["crank_attempted_during_block"] is True
+    assert s["crank_attempts_during_block"] == 3
+    assert s["override_count"] == 1 and s["refused_override_count"] == 1
     assert rep["chain_verification"]["ok"] is True
-    assert [e["event"] for e in rep["timeline"]] == ["CRANK_DENIED", "OVERRIDE_DENIED"]
+    assert [e["seq"] for e in rep["crank_attempts"]] == [4, 6, 7]
+    assert len(rep["timeline"]) == 6
+
+
+def test_report_without_block_cranks(client):
+    ingest(client, status_msg(1))
+    ingest(client, event_msg(2, event="CRANK_ALLOWED", state="SAFE", detail="NORMAL"))
+    s = client.get(f"/api/devices/{DEV}/report").json()["summary"]
+    assert s["crank_attempted_during_block"] is False and s["max_water_depth"] == {"value": 0.0, "unit": "cm"}
 
 
 def test_websocket_pushes_status_and_events(client):

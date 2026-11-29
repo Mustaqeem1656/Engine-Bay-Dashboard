@@ -12,7 +12,6 @@ from typing import Callable
 from pydantic import ValidationError
 
 from .db import Database
-from .hashchain import canonical_json
 from .models import DEVICE_ID_PATTERN, EventMsg, StatusMsg
 
 log = logging.getLogger("ebg.ingest")
@@ -100,8 +99,7 @@ class Ingestor:
             self.publish(device_id, {**data, "received_at": now})
             return STORED
 
-        detail = msg.detail if msg.detail is None or isinstance(msg.detail, str) else canonical_json(msg.detail)
-        row = self.db.store_event({**common, "event": msg.event, "state": msg.state, "detail": detail},
+        row = self.db.store_event({**common, "event": msg.event, "state": msg.state, "detail": msg.detail},
                                   self.secret_key)
         if row is None:
             return DUPLICATE

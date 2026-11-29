@@ -15,4 +15,4 @@ ESP32 (Wokwi) --Wi-Fi--> MQTT broker --> backend (FastAPI)
 |--------|------------|
 | [`firmware/`](firmware/) | ESP32 sketch, Wokwi circuit |
 | [`backend/`](backend/) | Python server: MQTT ingest, evidence log, alerts, API. See its README to run it |
-| [`frontend/`](frontend/) | Phase 4 3D digital-twin dashboard (planned) |
+| [`frontend/`](frontend/) | 3D digital-twin dashboard (`index.html`): demo mode + live mode |

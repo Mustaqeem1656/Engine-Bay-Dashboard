@@ -55,7 +55,7 @@ def create_app(settings: Settings | None = None, notifier: AlertNotifier | None 
         async def offline_watchdog():
             while True:
                 await asyncio.sleep(1)
-                alerts.check_offline()
+                alerts.tick()
 
         watchdog = asyncio.create_task(offline_watchdog())
         mqtt = None

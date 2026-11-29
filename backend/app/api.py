@@ -113,9 +113,13 @@ def evidence_report(device_id: str, request: Request,
         if found and isinstance(found[0], (int, float)) and (max_water is None or found[0] > max_water[0]):
             max_water = found
 
+    # Every crank attempt during a BLOCK is logged: refused (CRANK_DENIED), or let through
+    # by an emergency override (CRANK_ALLOWED with state BLOCK; only allowed for water/wiring).
     crank_events = [e for e in events if e["event"] == "CRANK_DENIED"
-                    or ("CRANK" in e["event"] and e["state"] == "BLOCK")]
-    overrides = [e for e in events if e["event"].startswith("OVERRIDE")]
+                    or (e["event"] == "CRANK_ALLOWED" and e["state"] == "BLOCK")]
+    overrides = [e for e in events if e["event"] == "OVERRIDE_START"]
+    refused_overrides = [e for e in events if e["event"] == "CRANK_DENIED"
+                         and (e["detail"] or "").startswith("Override refused")]
 
     def brief(e):
         return {k: e[k] for k in ("id", "received_at", "boot_id", "seq", "t_ms",
@@ -132,10 +136,12 @@ def evidence_report(device_id: str, request: Request,
             "crank_attempted_during_block": bool(crank_events),
             "crank_attempts_during_block": len(crank_events),
             "override_count": len(overrides),
+            "refused_override_count": len(refused_overrides),
         },
+        "crank_attempts": [brief(e) for e in crank_events],
         "overrides": [brief(e) for e in overrides],
         "timeline": [brief(e) for e in events],
-        "note": "max_water_depth is taken from stored status samples (every 10 s and on every state change).",
+        "note": "max_water_depth comes from stored status samples (every 10 s and on every state change).",
     }
 
 

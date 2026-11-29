@@ -71,3 +71,29 @@ def test_history_downsampling(db):
 def test_online_flag(ingestor, db):
     assert send(ingestor, b"false", kind="online") == "stored"
     assert db.get_device(DEV)["online_flag"] == 0
+
+
+# The exact example lines from firmware/README.md, plus the 3 fields the Phase 3
+# firmware appends before the closing brace (see withMeta() in sketch.ino).
+README_STATUS = ('{"type":"status","t_ms":541400,"state":"BLOCK","water_depth_cm":0.0,"water_rise_cm_min":0.0,'
+                 '"intake_wet":false,"water_sensor_fault":false,"gas_ppm":0,"motion_events_window":0,'
+                 '"harness_critical":"OK","harness_aux":"OK","temp_c":20.0,"temp_rise_c_min":0.0,"smoke_pct":20,'
+                 '"current_ma":200,"drain_active":true,"short_active":false,"battery_v":12.70,"battery_soc_pct":100,'
+                 '"battery_rate_v_min":0.000,"minutes_to_flat":-1,"latched":{"water":false,"harness":false,'
+                 '"gas":false,"fire":false},"modules":{"water":"SAFE","rodent":"SAFE","gas":"SAFE","fire":"WARN",'
+                 '"battery":"WARN","crosscheck":"BLOCK"},"diagnosis":"Smoke + current: electrical fire",'
+                 '"reason":"Smoke + current: electrical fire"}')
+README_EVENT = '{"type":"event","t_ms":541200,"event":"DIAGNOSIS","state":"WARN","detail":"Smoke + current: electrical fire"}'
+
+
+def with_meta(line, seq):
+    return line[:-1] + f',"device_id":"{DEV}","boot_id":3735928559,"seq":{seq}}}'
+
+
+def test_real_firmware_lines_are_accepted(ingestor, db):
+    assert ingestor.handle(f"ebg/{DEV}/event", with_meta(README_EVENT, 1).encode()) == "stored"
+    assert ingestor.handle(f"ebg/{DEV}/status", with_meta(README_STATUS, 2).encode()) == "stored"
+    latest = json.loads(db.latest_status(DEV)["raw_json"])
+    assert latest["state"] == "BLOCK" and latest["current_ma"] == 200 and latest["modules"]["crosscheck"] == "BLOCK"
+    ev = db.events(DEV)[0]
+    assert ev["event"] == "DIAGNOSIS" and ev["detail"] == "Smoke + current: electrical fire" and ev["boot_id"] == 3735928559
