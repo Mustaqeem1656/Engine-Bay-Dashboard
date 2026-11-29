@@ -109,7 +109,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
       <label class="tg"><input type="checkbox" id="tAux">Aux wire cut</label>
       <button class="sbtn" id="bMotion">Simulate motion</button>
     </div>
-    <div class="src"><label class="tg"><input type="checkbox" id="tLive">Live backend</label><input type="text" id="wsUrl" value="ws://localhost:8000/ws/ebg-demo01" aria-label="Backend WebSocket URL"></div>
+    <div class="src"><label class="tg"><input type="checkbox" id="tLive">Live backend</label><input type="text" id="wsUrl" value="ws://localhost:8000/ws/ebg-76ce574a" aria-label="Backend WebSocket URL"></div>
   </div>
 </details>
 
@@ -246,7 +246,19 @@ const SCEN=[['Night flash flood','water',()=>{ramp('depth',0,36,20000,20);at(220
  ['Reset car',null,()=>{}]];
 $('scen').innerHTML=SCEN.map(([t],i)=>`<button class="sbtn" data-i="${i}">${t}</button>`).join('');
 $('scen').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||live)return;const[t,focus,fn]=SCEN[b.dataset.i];fresh();fn();say(t==='Reset car'?'Car reset':'Scenario: '+t);if(focus){if(!bayOpen)openBay(()=>select(focus));else select(focus);}});
-$('tLive').addEventListener('change',e=>{live=e.target.checked;if(ws){ws.close();ws=null;}if(live){try{ws=new WebSocket($('wsUrl').value.trim());ws.onmessage=m=>{let j;try{j=JSON.parse(m.data);}catch(_){return;}if(j.type==='status'){status=j;renderPanel();}else if(j.event==='CRANK_ALLOWED')crankAt=performance.now();};ws.onerror=()=>say('Could not reach the backend. Live mode works on the laptop running it.');}catch(_){say('Check the WebSocket URL.');}}else fresh();});
+// Live mode: REST once for the current picture, then the backend's WebSocket (/ws/{device_id})
+// pushes every status (1/s), event and online change. Messages are the firmware's own JSON.
+$('tLive').addEventListener('change',e=>{live=e.target.checked;if(ws){ws.onclose=null;ws.close();ws=null;}if(!live){fresh();return;}
+  const url=$('wsUrl').value.trim();let gotLive=false;
+  const show=j=>{if(j.type==='status'){gotLive=true;status=j;renderPanel();}else if(j.type==='online'){if(!j.online)say('Live: the car went offline.');}else if(j.event==='CRANK_ALLOWED')crankAt=performance.now();};
+  try{ws=new WebSocket(url);}catch(_){say('Check the WebSocket URL.');return;}
+  say('Live: connecting to the backend…');
+  ws.onopen=()=>{say('Live: connected. Waiting for the car…');
+    const rest=url.replace(/^ws(s?):/,'http$1:').replace(/\/ws\/([^/?#]+).*$/,'/api/devices/$1/status');
+    fetch(rest).then(r=>r.ok?r.json():null).then(j=>{if(j&&live&&!gotLive){show(j);say('Live: showing the last status; waiting for new data…');}}).catch(()=>{});};
+  ws.onmessage=m=>{let j;try{j=JSON.parse(m.data);}catch(_){return;}if(j.type==='status'&&!gotLive)say('Live: receiving data from the car.');show(j);};
+  ws.onerror=()=>say('Could not reach the backend. Is it running? (uvicorn app.main:app)');
+  ws.onclose=()=>{if(live)say('Live: connection closed. Untick and tick "Live backend" to reconnect.');};});
 
 // ================= 3D SHOWROOM =================
 const T=window.THREE;let R=null;
@@ -383,64 +395,195 @@ function shapeFrom(fn){const s=new T.Shape();fn(s);return s;}
 function taper(g,ox=0,oy=0){const a=g.attributes.position;for(let i=0;i<a.count;i++){const x=a.getX(i)+ox,y=a.getY(i)+oy;let f=1;if(x>1.45)f-=.17*((x-1.45)/.85)**2;if(x<-1.6)f-=.14*((-1.6-x)/.7)**2;if(y>.72)f-=.07*Math.min(1,(y-.72)/.55);a.setZ(i,a.getZ(i)*f);}a.needsUpdate=true;g.computeVertexNormals();return g;}
 function ext(shape,depth,bevel,mat,z,ox=0,oy=0){const g=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:bevel>0,bevelThickness:bevel,bevelSize:bevel*.35,bevelSegments:6,curveSegments:24});g.translate(0,0,z);taper(g,ox,oy);const m=new T.Mesh(g,mat);m.castShadow=true;m.receiveShadow=true;return m;}
 function buildCar(){
-  car=new T.Group();car.rotation.y=-.5;car.position.y=.12;tt.add(car);
+  car=new T.Group();car.rotation.y=-.5;car.position.y=.121;tt.add(car);
   const env=fx.env;
-  const paint=new T.MeshPhysicalMaterial({color:0x585e66,metalness:.72,roughness:.22,clearcoat:1,clearcoatRoughness:.04,envMap:env,envMapIntensity:1.35});
-  const carbon=new T.MeshPhysicalMaterial({color:0x1b1d21,metalness:.45,roughness:.32,clearcoat:.85,clearcoatRoughness:.1,envMap:env,envMapIntensity:1.05});
-  const glass=new T.MeshPhysicalMaterial({color:0x080b0f,metalness:.65,roughness:.05,clearcoat:1,transparent:true,opacity:.92,envMap:env,envMapIntensity:1.3});
+  const paint=new T.MeshPhysicalMaterial({color:0x202328,metalness:.55,roughness:.24,clearcoat:1,clearcoatRoughness:.05,envMap:env,envMapIntensity:.55});
+  const carbon=new T.MeshPhysicalMaterial({color:0x141619,metalness:.4,roughness:.3,clearcoat:.85,clearcoatRoughness:.1,envMap:env,envMapIntensity:.7});
+  const glass=new T.MeshPhysicalMaterial({color:0x070a0e,metalness:.65,roughness:.05,clearcoat:1,transparent:true,opacity:.92,envMap:env,envMapIntensity:1.1});
   const black=new T.MeshStandardMaterial({color:0x0b0c0e,roughness:.55,metalness:.25});
   const rubber=new T.MeshStandardMaterial({color:0x101113,roughness:.92});
-  const alloy=new T.MeshStandardMaterial({color:0x141518,roughness:.22,metalness:.88,envMap:env,envMapIntensity:1.1});
+  const alloy=new T.MeshStandardMaterial({color:0x121316,roughness:.22,metalness:.88,envMap:env,envMapIntensity:.9});
   const redCal=new T.MeshStandardMaterial({color:0xcc1818,metalness:.35,roughness:.28});
-  const AR=.36,AY=.36,FX=1.38,RX=-1.34,a0=Math.asin((.20-AY)/(AR+.06));
-  // lower body: Porsche 911 sloping nose, open rear engine bay behind cabin
-  const body=shapeFrom(s=>{s.moveTo(2.02,.19);s.bezierCurveTo(2.26,.21,2.30,.38,2.22,.50);s.quadraticCurveTo(1.55,.76,.74,.87);s.lineTo(-1.02,.95);
-    s.lineTo(-1.04,.52);s.lineTo(-2.14,.52);s.lineTo(-2.22,.46);s.bezierCurveTo(-2.26,.30,-2.20,.21,-2.06,.19);s.lineTo(RX-(AR+.06)*Math.cos(a0),.19);
-    s.absarc(RX,AY,AR+.06,Math.PI-a0,a0,true);s.lineTo(FX-(AR+.06)*Math.cos(a0),.19);s.absarc(FX,AY,AR+.06,Math.PI-a0,a0,true);s.lineTo(2.02,.19);});
-  car.add(ext(body,1.66,.15,paint,-.83));
-  // carbon frunk center insert & front splitter (LARTE aero)
-  const frunk=shapeFrom(s=>{s.moveTo(.78,.87);s.quadraticCurveTo(1.52,.78,2.14,.53);s.lineTo(2.12,.50);s.quadraticCurveTo(1.50,.74,.78,.83);});
-  car.add(ext(frunk,.92,.02,carbon,-.46));
-  const splitter=new T.Mesh(new T.BoxGeometry(.30,.04,1.68),carbon);splitter.position.set(2.18,.20,0);splitter.castShadow=true;car.add(splitter);
-  for(const z of[-.84,.84]){const sk=new T.Mesh(new T.BoxGeometry(2.1,.045,.10),carbon);sk.position.set(.02,.20,z);sk.castShadow=true;car.add(sk);}
-  // wide rear haunches flanking the rear engine bay
-  const rearWingS=shapeFrom(s=>{s.moveTo(-1.02,.52);s.lineTo(-1.02,.95);s.bezierCurveTo(-1.45,.96,-1.92,.88,-2.20,.74);s.lineTo(-2.22,.52);s.lineTo(-1.02,.52);});
-  for(const z of[-.98,.64]){const w=ext(rearWingS,.34,.09,paint,z);car.add(w);}
-  const rearFascia=new T.Mesh(new T.BoxGeometry(.14,.28,1.34),paint);rearFascia.position.set(-2.16,.60,0);rearFascia.scale.z=.92;rearFascia.castShadow=true;car.add(rearFascia);
-  const diffuser=new T.Mesh(new T.BoxGeometry(.18,.16,1.38),carbon);diffuser.position.set(-2.16,.27,0);car.add(diffuser);
-  for(const z of[-.42,-.30,.30,.42]){const ex=new T.Mesh(new T.CylinderGeometry(.038,.038,.12,16),black);ex.rotation.z=Math.PI/2;ex.position.set(-2.24,.26,z);car.add(ex);}
-  // rear engine lid (hinged behind rear window, opens upward to reveal rear engine)
-  const hoodS=shapeFrom(s=>{s.moveTo(0,-.02);s.lineTo(.02,0);s.quadraticCurveTo(-.55,-.05,-1.12,-.23);s.lineTo(-1.10,-.27);s.quadraticCurveTo(-.54,-.09,0,-.06);});
-  hoodPivot=new T.Group();hoodPivot.position.set(-1.02,.955,0);car.add(hoodPivot);
-  hoodMesh=ext(hoodS,1.24,.03,paint.clone(),-.62,-1.02,.955);hoodMesh.userData.hood=true;hoodPivot.add(hoodMesh);
-  // rear wing spoiler attached to the rear engine lid
-  for(const z of[-.42,.42]){const pyr=new T.Mesh(new T.BoxGeometry(.14,.16,.035),carbon);pyr.position.set(-.90,-.06,z);pyr.rotation.z=.22;pyr.castShadow=true;hoodPivot.add(pyr);}
-  const wingBlade=new T.Mesh(new T.BoxGeometry(.26,.03,1.56),carbon);wingBlade.position.set(-.96,.04,0);wingBlade.rotation.z=.08;wingBlade.castShadow=true;hoodPivot.add(wingBlade);
-  for(const z of[-.78,.78]){const endP=new T.Mesh(new T.BoxGeometry(.30,.12,.025),carbon);endP.position.set(-.96,.04,z);endP.castShadow=true;hoodPivot.add(endP);}
-  // 911 fastback greenhouse & roof
-  const gh=shapeFrom(s=>{s.moveTo(.74,.87);s.lineTo(.06,1.24);s.bezierCurveTo(-.32,1.31,-.75,1.25,-1.08,.97);s.lineTo(-1.02,.95);s.lineTo(.74,.87);});
-  car.add(ext(gh,1.32,.08,glass,-.66));
-  const roof=shapeFrom(s=>{s.moveTo(.02,1.255);s.bezierCurveTo(-.32,1.325,-.72,1.265,-.98,1.045);s.lineTo(-.95,1.025);s.bezierCurveTo(-.70,1.24,-.32,1.295,0,1.235);});
-  car.add(ext(roof,1.08,.06,paint,-.54));
-  // iconic round/oval 911 headlights, full-width rear LED light bar, front intakes, mirrors
-  const lamp=new T.MeshStandardMaterial({color:0xeaf4ff,emissive:0xcfe6ff,emissiveIntensity:1.7,roughness:.15});lights.lamp=lamp;
-  for(const z of[-.60,.60]){
-    const pod=new T.Mesh(new T.CylinderGeometry(.11,.13,.22,24),paint);pod.rotation.z=Math.PI/2-.42;pod.position.set(1.94,.63,z);car.add(pod);
-    const lens=new T.Mesh(new T.CylinderGeometry(.095,.095,.05,24),lamp);lens.rotation.z=Math.PI/2-.42;lens.position.set(2.03,.66,z);car.add(lens);
+  const AR=.35,AY=.35,FX=1.32,RX=-1.15;
+
+  // Smooth parametric loft helper for sculpted automotive surfaces
+  const loft=(xs,us,fn,mat)=>{
+    const nx=xs.length,nu=us.length,pos=new Float32Array(nx*nu*3),idx=[];
+    for(let i=0;i<nx;i++)for(let j=0;j<nu;j++){const p=fn(xs[i],us[j],i,j),k=(i*nu+j)*3;pos[k]=p[0];pos[k+1]=p[1];pos[k+2]=p[2];}
+    for(let i=0;i<nx-1;i++)for(let j=0;j<nu-1;j++){const a=i*nu+j,b=(i+1)*nu+j,c=(i+1)*nu+j+1,d=i*nu+j+1;idx.push(a,d,b,b,d,c);}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+    const m=new T.Mesh(g,mat);m.castShadow=true;m.receiveShadow=true;return m;
+  };
+  const sm=(t)=>t*t*(3-2*t);
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+  // 911 body profile curves along X (-2.18 tail to +2.24 nose)
+  const xs=[];for(let i=0;i<=68;i++)xs.push(-2.18+i/68*4.42);
+  const us=[];for(let j=0;j<=36;j++)us.push(-1+j/36*2); // -1 (left sill) .. 0 (center) .. +1 (right sill)
+
+  const halfW=(x)=>{
+    let w=.88;
+    // front fender flare around FX
+    w+=.05*Math.exp(-Math.pow((x-FX)/.45,2));
+    // iconic wide 911 rear haunches around RX
+    w+=.09*Math.exp(-Math.pow((x-RX)/.62,2));
+    // nose & tail plan-view taper
+    if(x>1.48){const t=(x-1.48)/.76;w*=1-.26*t*t;}
+    if(x<-1.55){const t=(-1.55-x)/.63;w*=1-.18*t*t;}
+    return w;
+  };
+  const yShoulder=(x)=>{
+    if(x>1.98){const t=(x-1.98)/.26;return .62-.28*t*t;}
+    if(x>1.32){const t=(x-1.32)/.66;return .77-.15*t*t;} // front fender pod crest
+    if(x>0.40){return .77-(x-.40)*.00;}
+    if(x>-0.50){return .76+.01*(x+.50)/.90;}
+    if(x>-1.45){const t=(-0.50-x)/.95;return .76+.13*sm(t);} // rear haunch rise
+    const t=(-1.45-x)/.73;return .89-.21*t*t; // rear tail slope
+  };
+  const yCenter=(x)=>{
+    // sunken central hood/frunk between raised 911 front fender pods
+    if(x>0.82){
+      const sh=yShoulder(x);
+      const dip=.065*Math.sin(clamp((x-.82)/1.35,0,1)*Math.PI);
+      return sh-dip;
+    }
+    if(x>-1.04)return yShoulder(x)+.04; // under cabin
+    // rear engine bay recess (-1.04 to -2.02)
+    if(x>-2.04){
+      const edge=Math.min(sm(clamp((-1.04-x)/.10,0,1)),sm(clamp((x+2.04)/.10,0,1)));
+      return (yShoulder(x)-.02)*(1-edge)+.56*edge;
+    }
+    return yShoulder(x)-.02;
+  };
+  const ySill=(x)=>{
+    let y=.17;
+    if(x>1.95)y+=.03*((x-1.95)/.29);
+    if(x<-1.75)y+=.12*((-1.75-x)/.43);
+    // circular wheel arch cutouts
+    const arch=(ax)=>{const dx=x-ax,R=.41;if(Math.abs(dx)<R)return AY+Math.sqrt(R*R-dx*dx);return 0;};
+    return Math.max(y,arch(FX),arch(RX));
+  };
+
+  // Sculpted lower body shell
+  const bodyMesh=loft(xs,us,(x,u)=>{
+    const au=Math.abs(u),sgn=u<0?-1:1,hw=halfW(x),ys=ySill(x),ysh=yShoulder(x),yc=yCenter(x);
+    let y,z;
+    if(au<=.72){
+      // top deck / hood / haunches
+      const t=au/.72;
+      z=sgn*hw*.84*t;
+      // smooth blend from centerline to fender crest
+      const f=sm(t);
+      y=yc+(ysh-yc)*f;
+      // if inside rear engine bay opening, keep flat recess inside |z| < 0.56
+      if(x<-1.04&&x>-2.04&&Math.abs(z)<.58){
+        const bayWall=sm(clamp((Math.abs(z)-.50)/.08,0,1));
+        y=.56*(1-bayWall)+y*bayWall;
+      }
+    }else{
+      // curved body side with tumblehome & lower tuck-in
+      const t=(au-.72)/.28; // 0 at shoulder, 1 at sill
+      const bulge=Math.sin(t*Math.PI)*.06;
+      z=sgn*hw*(.84+.16*(1-t*t*.35)+bulge);
+      y=ysh+(ys-ysh)*Math.pow(t,1.15);
+    }
+    return[x,y,z];
+  },paint);
+  car.add(bodyMesh);
+
+  // Front & rear end caps / bumpers + LARTE aero splitter & diffuser
+  const noseBumper=new T.Mesh(new T.BoxGeometry(.16,.18,.98),black);noseBumper.position.set(2.19,.28,0);car.add(noseBumper);
+  for(const z of[-.58,.58]){
+    const intake=new T.Mesh(new T.BoxGeometry(.14,.14,.32),black);intake.position.set(2.12,.29,z);intake.rotation.y=.35*Math.sign(z);car.add(intake);
+    const acc=new T.Mesh(new T.BoxGeometry(.03,.02,.14),redCal);acc.position.set(2.16,.34,z);car.add(acc);
   }
-  const tail=new T.Mesh(new T.BoxGeometry(.04,.045,1.54),new T.MeshStandardMaterial({color:0xff2218,emissive:0xff1608,emissiveIntensity:1.7}));tail.position.set(-2.22,.71,0);car.add(tail);
-  const grille=new T.Mesh(new T.BoxGeometry(.08,.14,.84),black);grille.position.set(2.22,.30,0);car.add(grille);
-  for(const z of[-.58,.58]){const g2=new T.Mesh(new T.BoxGeometry(.08,.12,.26),black);g2.position.set(2.16,.31,z);g2.rotation.y=.35*Math.sign(z);car.add(g2);
-    const acc=new T.Mesh(new T.BoxGeometry(.03,.02,.12),redCal);acc.position.set(2.19,.35,z);car.add(acc);}
-  for(const z of[-.88,.88]){const m=new T.Mesh(new T.BoxGeometry(.16,.07,.13),paint);m.position.set(.48,.90,z);car.add(m);}
-  // black multi-spoke wheels with red accents & red brake calipers
-  for(const[x,z]of[[FX,.85],[FX,-.85],[RX,.89],[RX,-.89]]){const w=new T.Group();w.position.set(x,AY,z);const sgn=Math.sign(z);
-    const tyre=new T.Mesh(new T.CylinderGeometry(AR,AR,.29,40),rubber);tyre.rotation.x=Math.PI/2;tyre.castShadow=true;w.add(tyre);
-    const rim=new T.Mesh(new T.CylinderGeometry(.255,.255,.30,32),alloy);rim.rotation.x=Math.PI/2;w.add(rim);
-    const hub=new T.Mesh(new T.CylinderGeometry(.22,.22,.304,32),black);hub.rotation.x=Math.PI/2;w.add(hub);
-    for(let i=0;i<10;i++){const sp=new T.Mesh(new T.BoxGeometry(.024,.23,.02),alloy);const a=i*Math.PI*2/10;sp.position.set(Math.cos(a)*.11,Math.sin(a)*.11,sgn*.153);sp.rotation.z=a-Math.PI/2;w.add(sp);
-      if(i%2===0){const rt=new T.Mesh(new T.BoxGeometry(.016,.04,.022),redCal);rt.position.set(Math.cos(a)*.21,Math.sin(a)*.21,sgn*.155);rt.rotation.z=a-Math.PI/2;w.add(rt);}}
-    const cal=new T.Mesh(new T.BoxGeometry(.12,.17,.065),redCal);cal.position.set(-.13,.08,-sgn*.05);w.add(cal);car.add(w);}
+  const splitter=new T.Mesh(new T.BoxGeometry(.28,.035,1.66),carbon);splitter.position.set(2.16,.185,0);splitter.castShadow=true;car.add(splitter);
+  for(const z of[-.88,.88]){const sk=new T.Mesh(new T.BoxGeometry(1.75,.035,.08),carbon);sk.position.set(.08,.18,z);sk.castShadow=true;car.add(sk);}
+  const diffuser=new T.Mesh(new T.BoxGeometry(.18,.16,1.34),carbon);diffuser.position.set(-2.14,.25,0);car.add(diffuser);
+  for(const z of[-.42,-.30,.30,.42]){const ex=new T.Mesh(new T.CylinderGeometry(.036,.036,.12,16),black);ex.rotation.z=Math.PI/2;ex.position.set(-2.22,.24,z);car.add(ex);}
+
+  // Carbon frunk center accent (matching LARTE 911 photo)
+  const frunkXs=[];for(let i=0;i<=18;i++)frunkXs.push(.88+i/18*1.16);
+  const frunkUs=[];for(let j=0;j<=12;j++)frunkUs.push(-1+j/12*2);
+  car.add(loft(frunkXs,frunkUs,(x,u)=>[x,yCenter(x)+.006,u*(.42-.10*clamp((x-.88)/1.16,0,1))],carbon));
+
+  // Iconic Porsche 911 teardrop fastback greenhouse & roof
+  const ghXs=[];for(let i=0;i<=32;i++)ghXs.push(-1.12+i/32*1.90); // -1.12 rear window base to +0.78 windshield base
+  const ghUs=[];for(let j=0;j<=20;j++)ghUs.push(-1+j/20*2);
+  const ghProfile=(x)=>{
+    // smooth 911 fastback arc: peak at x=-0.18, y=1.28
+    if(x>0.06){const t=(x-0.06)/0.72;return 1.24-.42*Math.pow(t,1.08);} // raked windshield
+    if(x>-0.25){const t=(x+0.25)/0.31;return 1.27-.03*(1-Math.sin(t*Math.PI/2));} // roof apex
+    const t=(-0.25-x)/0.87;return 1.27-.36*Math.pow(t,1.25); // long fastback rear slope
+  };
+  const ghHalfW=(x)=>{
+    let w=.74;
+    if(x>0.06)w-=.10*Math.pow((x-0.06)/.72,1.4);
+    if(x<-0.25)w-=.18*Math.pow((-0.25-x)/.87,1.3);
+    return w;
+  };
+  car.add(loft(ghXs,ghUs,(x,u)=>{
+    const au=Math.abs(u),sgn=u<0?-1:1,hw=ghHalfW(x),yt=ghProfile(x),yb=yShoulder(x)-.02;
+    const z=sgn*hw*(1-.26*Math.pow(1-au,1.6));
+    const y=yb+(yt-yb)*Math.pow(1-au,.45);
+    return[x,y,z];
+  },glass));
+  // Painted roof skin panel over top of greenhouse
+  const rfXs=[];for(let i=0;i<=18;i++)rfXs.push(-.90+i/18*1.02);
+  const rfUs=[];for(let j=0;j<=12;j++)rfUs.push(-1+j/12*2);
+  car.add(loft(rfXs,rfUs,(x,u)=>{
+    const au=Math.abs(u),hw=ghHalfW(x)*.72;
+    return[x,ghProfile(x)+.008-.03*au*au,u*hw];
+  },paint));
+
+  // Flush rear engine lid (hinged at -1.04, y=0.91, opens upward to reveal rear engine)
+  const lidXs=[];for(let i=0;i<=16;i++)lidXs.push(-.98+i/16*.98); // local -0.98 to 0 (increasing X for outward normals)
+  const lidUs=[];for(let j=0;j<=14;j++)lidUs.push(-1+j/14*2);
+  hoodPivot=new T.Group();hoodPivot.position.set(-1.04,.91,0);car.add(hoodPivot);
+  hoodMesh=loft(lidXs,lidUs,(lx,u)=>{
+    const wx=-1.04+lx;
+    const y=yShoulder(wx)-.91-.015*(1-u*u);
+    const z=u*.54*(1-.08*Math.abs(lx));
+    return[lx,y,z];
+  },paint.clone());
+  hoodMesh.userData.hood=true;hoodPivot.add(hoodMesh);
+
+  // GT3 / LARTE swan-neck rear wing spoiler mounted on the rear engine lid
+  for(const z of[-.38,.38]){
+    const pyr=new T.Mesh(new T.BoxGeometry(.12,.17,.03),carbon);pyr.position.set(-.86,-.03,z);pyr.rotation.z=.22;pyr.castShadow=true;hoodPivot.add(pyr);
+  }
+  const wingBlade=new T.Mesh(new T.BoxGeometry(.24,.028,1.52),carbon);wingBlade.position.set(-.92,.06,0);wingBlade.rotation.z=.07;wingBlade.castShadow=true;hoodPivot.add(wingBlade);
+  for(const z of[-.76,.76]){
+    const endP=new T.Mesh(new T.BoxGeometry(.28,.11,.022),carbon);endP.position.set(-.92,.05,z);endP.castShadow=true;hoodPivot.add(endP);
+  }
+
+  // Flush oval 911 headlights nestled into front fender pods + full-width rear LED light bar + mirrors
+  const lamp=new T.MeshStandardMaterial({color:0xeaf4ff,emissive:0xcfe6ff,emissiveIntensity:1.8,roughness:.12});lights.lamp=lamp;
+  for(const z of[-.57,.57]){
+    const bezel=new T.Mesh(new T.CylinderGeometry(.095,.105,.08,24),black);
+    bezel.rotation.z=Math.PI/2-.95;bezel.rotation.y=.16*Math.sign(z);bezel.position.set(1.88,.59,z);car.add(bezel);
+    const lens=new T.Mesh(new T.CylinderGeometry(.08,.08,.04,24),lamp);
+    lens.rotation.z=Math.PI/2-.95;lens.rotation.y=.16*Math.sign(z);lens.position.set(1.895,.60,z);car.add(lens);
+  }
+  const tail=new T.Mesh(new T.BoxGeometry(.04,.035,1.46),new T.MeshStandardMaterial({color:0xff2218,emissive:0xff1608,emissiveIntensity:1.8}));tail.position.set(-2.16,.66,0);car.add(tail);
+  for(const z of[-.86,.86]){
+    const stalk=new T.Mesh(new T.BoxGeometry(.05,.04,.08),black);stalk.position.set(.44,.81,z*.94);car.add(stalk);
+    const mir=new T.Mesh(new T.BoxGeometry(.14,.065,.12),paint);mir.position.set(.42,.85,z);mir.rotation.y=-.2*Math.sign(z);car.add(mir);
+  }
+
+  // Black multi-spoke wheels with red accents & red brake calipers (resting cleanly on turntable)
+  for(const[x,z]of[[FX,.82],[FX,-.82],[RX,.86],[RX,-.86]]){
+    const w=new T.Group();w.position.set(x,AY,z);const sgn=Math.sign(z);
+    const tyre=new T.Mesh(new T.CylinderGeometry(AR,AR,.28,40),rubber);tyre.rotation.x=Math.PI/2;tyre.castShadow=true;w.add(tyre);
+    const rim=new T.Mesh(new T.CylinderGeometry(.25,.25,.29,32),alloy);rim.rotation.x=Math.PI/2;w.add(rim);
+    const hub=new T.Mesh(new T.CylinderGeometry(.215,.215,.294,32),black);hub.rotation.x=Math.PI/2;w.add(hub);
+    for(let i=0;i<10;i++){
+      const sp=new T.Mesh(new T.BoxGeometry(.022,.22,.02),alloy);const a=i*Math.PI*2/10;
+      sp.position.set(Math.cos(a)*.11,Math.sin(a)*.11,sgn*.156);sp.rotation.z=a-Math.PI/2;w.add(sp);
+      if(i%2===0){const rt=new T.Mesh(new T.BoxGeometry(.015,.038,.022),redCal);rt.position.set(Math.cos(a)*.205,Math.sin(a)*.205,sgn*.158);rt.rotation.z=a-Math.PI/2;w.add(rt);}
+    }
+    const cal=new T.Mesh(new T.BoxGeometry(.11,.16,.06),redCal);cal.position.set(-.13,.07,-sgn*.04);w.add(cal);car.add(w);
+  }
   buildBay(black,alloy);
 }
 function part(key,mesh,module){mesh.userData.module=module;mesh.castShadow=true;(parts[key]=parts[key]||[]).push(mesh);car.add(mesh);pickables.push(mesh);return mesh;}
@@ -539,7 +682,7 @@ function frame(){requestAnimationFrame(frame);const t=performance.now();
     fx.batM.color.setHex(s.battery_soc_pct>70?0x2fc272:s.battery_soc_pct>25?0xf0b429:0xff5a43);
     for(const[h,cut,base]of[[fx.hC,s.harness_critical==='CUT',0x111111],[fx.hA,s.harness_aux==='CUT',0xff8a00]]){h.mat.color.setHex(cut?0xff1e00:base);h.mat.emissive.setHex(cut?0xff1e00:0);h.mat.emissiveIntensity=cut?.5+.4*Math.sin(t/150):0;}
     fx.rat.visible=bayOpen&&s.motion_events_window>0;if(fx.rat.visible){const u=reduce?.5:Math.sin(t/1500)*.5+.5,p=fx.hC.curve.getPoint(u),q=fx.hC.curve.getPoint(Math.min(1,u+.02));fx.rat.position.copy(p).add(V(0,.05,0));fx.rat.lookAt(car.localToWorld(V(q.x,p.y+.05,q.z)));fx.rat.rotateY(-Math.PI/2);}
-    const ck=performance.now()-crankAt<1500;fx.crankL.intensity=ck?2:0;lights.lamp.emissiveIntensity=ck?3.2:1.6;car.position.y=ck&&!reduce?Math.sin(t/25)*.004:0;}
+    const ck=performance.now()-crankAt<1500;fx.crankL.intensity=ck?2:0;lights.lamp.emissiveIntensity=ck?3.2:1.6;car.position.y=.121+(ck&&!reduce?Math.sin(t/25)*.004:0);}
   // highlight the selected monitor's parts (pulsing orange)
   const glow=reduce?.8:.65+.4*Math.sin(t/260);
   for(const arr of Object.values(parts))for(const m of arr){const mat=m.material;if(mat===fx.engM||mat===fx.batM||m.userData.mat)continue;const on=selected&&m.userData.module===selected;mat.emissive.setHex(on?0xff4f00:0);mat.emissiveIntensity=on?glow:1;}
